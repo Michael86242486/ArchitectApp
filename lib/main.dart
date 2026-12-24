@@ -5,7 +5,6 @@ import 'services/local_storage.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SharedPreferences.getInstance();
   runApp(const ArchitectPlannerApp());
 }
 

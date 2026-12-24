@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/plan_model.dart';
 
 class BlueprintPainter extends CustomPainter {
   final List<RoomSize> rooms;
