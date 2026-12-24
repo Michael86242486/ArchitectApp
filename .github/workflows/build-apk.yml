@@ -1,4 +1,4 @@
-name: Build Release APK
+name: Build APKs
 
 on:
   push:
@@ -55,9 +55,19 @@ jobs:
       - name: Build release APK
         run: flutter build apk --release
 
-      - name: Upload APK artifact
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: app-release.apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug.apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 30
