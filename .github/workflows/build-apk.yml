@@ -34,7 +34,7 @@ jobs:
       - name: Generate release keystore
         run: |
           keytool -genkeypair -v \
-            -keystore android/release-keystore.jks \
+            -keystore android/app/release-keystore.jks \
             -alias upload \
             -keyalg RSA \
             -keysize 2048 \
