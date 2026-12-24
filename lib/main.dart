@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'screens/home_screen.dart';
 import 'screens/history_screen.dart';
+import 'screens/settings_screen.dart';
 import 'services/local_storage.dart';
 
 void main() async {
@@ -52,6 +53,7 @@ class ArchitectPlannerApp extends StatelessWidget {
       routes: {
         '/': (context) => const HomeScreen(),
         '/history': (context) => const HistoryScreen(),
+        '/settings': (context) => const SettingsScreen(),
       },
     );
   }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../models/plan_model.dart';
+import '../models/room_size.dart';
 import '../widgets/blueprint_painter.dart';
 import '../services/local_storage.dart';
+import '../services/gemini_service.dart';
 
 class ResultScreen extends StatefulWidget {
   final Plan plan;
@@ -14,10 +16,14 @@ class ResultScreen extends StatefulWidget {
 
 class _ResultScreenState extends State<ResultScreen> {
   bool _saved = false;
+  bool _aiLoading = false;
+  bool _aiGenerated = false;
+  List<RoomSize> _rooms = [];
 
   @override
   void initState() {
     super.initState();
+    _rooms = _estimateRooms();
     _checkSaved();
   }
 
@@ -68,6 +74,54 @@ class _ResultScreenState extends State<ResultScreen> {
     return rooms;
   }
 
+  Future<void> _generateWithAI() async {
+    final key = await GeminiService.getApiKey();
+    if (key == null || key.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No Gemini API key set. Go to Settings first.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+      return;
+    }
+
+    setState(() => _aiLoading = true);
+    try {
+      final generated = await GeminiService.generateBlueprint(
+        landArea: widget.plan.squareMeters,
+        rooms: widget.plan.rooms,
+        floors: widget.plan.floors,
+        buildingType: widget.plan.buildingType,
+      );
+      setState(() {
+        _rooms = generated;
+        _aiGenerated = true;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('AI blueprint generated!'),
+            backgroundColor: Color(0xFF0A1128),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('AI error: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _aiLoading = false);
+    }
+  }
+
   String _formatArea(double sqMeters) {
     if (sqMeters >= 10000) {
       return '${(sqMeters / 10000).toStringAsFixed(2)} hectares';
@@ -77,7 +131,6 @@ class _ResultScreenState extends State<ResultScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final rooms = _estimateRooms();
     final totalArea = widget.plan.squareMeters;
     final footprint = widget.plan.buildingFootprint;
     final remaining = widget.plan.remainingSpace;
@@ -161,7 +214,7 @@ class _ResultScreenState extends State<ResultScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               child: SizedBox(
                 height: 320,
-                child: BlueprintCanvas(rooms: rooms),
+                child: BlueprintCanvas(rooms: _rooms, isAiGenerated: _aiGenerated),
               ),
             ),
             const SizedBox(height: 16),
@@ -174,8 +227,31 @@ class _ResultScreenState extends State<ResultScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            ...rooms.map((room) => _roomCard(room)),
+            ..._rooms.map((room) => _roomCard(room)),
             const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: _aiLoading ? null : _generateWithAI,
+              icon: _aiLoading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.auto_awesome),
+              label: Text(_aiLoading ? 'Generating...' : 'Generate with Gemini AI'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF4CAF50),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(

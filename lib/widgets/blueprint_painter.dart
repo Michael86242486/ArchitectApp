@@ -1,121 +1,305 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/plan_model.dart';
 
 class BlueprintPainter extends CustomPainter {
   final List<RoomSize> rooms;
   final double canvasWidth;
   final double canvasHeight;
+  final bool isAiGenerated;
 
   BlueprintPainter({
     required this.rooms,
     required this.canvasWidth,
     required this.canvasHeight,
+    this.isAiGenerated = false,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..style = PaintingStyle.fill;
-    final borderPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..color = Colors.white70;
-
-    final bgPaint = Paint()..color = const Color(0xFF0A1128);
+    // AutoCAD-style dark blueprint background
+    final bgPaint = Paint()..color = const Color(0xFF1A237E);
     canvas.drawRect(Offset.zero & size, bgPaint);
 
-    final margin = 20.0;
+    // Draw grid (subtle blue lines)
+    _drawGrid(canvas, size);
+
+    // Title block
+    _drawTitleBlock(canvas, size);
+
+    // Building footprint
+    final margin = 60.0;
     final availableWidth = size.width - margin * 2;
-    final availableHeight = size.height - margin * 2;
+    final availableHeight = size.height - margin * 2 - 60;
 
-    // Building footprint area (approx 60% of width, centered)
-    final buildingWidth = availableWidth * 0.6;
-    final buildingHeight = availableHeight * 0.55;
+    final buildingWidth = availableWidth * 0.75;
+    final buildingHeight = availableHeight * 0.7;
     final buildingX = margin + (availableWidth - buildingWidth) / 2;
-    final buildingY = margin + (availableHeight - buildingHeight) / 4;
+    final buildingY = margin + 20;
 
-    // Outer building rectangle
     final buildingRect = Rect.fromLTWH(buildingX, buildingY, buildingWidth, buildingHeight);
-    paint.color = const Color(0xFF1E293B);
-    canvas.drawRect(buildingRect, paint);
-    borderPaint.color = Colors.white;
-    canvas.drawRect(buildingRect, borderPaint);
 
-    // Title label for building
-    _drawLabel(canvas, 'Building Footprint', buildingX, buildingY - 8, paint);
+    // Outer walls (thick white lines)
+    final wallPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.0;
+    canvas.drawRect(buildingRect, wallPaint);
 
-    // Divide building into rooms grid
+    // Inner walls (thinner lines)
+    final innerWallPaint = Paint()
+      ..color = const Color(0xFF90CAF9)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+
+    // Draw room divisions
     final roomCount = rooms.length;
-    if (roomCount == 0) return;
+    if (roomCount > 0) {
+      final cols = (roomCount <= 2) ? 1 : 2;
+      final rows = (roomCount / cols).ceil();
 
-    final cols = (roomCount <= 2) ? 1 : 2;
-    final rows = (roomCount / cols).ceil();
+      final cellWidth = buildingWidth / cols;
+      final cellHeight = buildingHeight / rows;
 
-    final cellWidth = buildingWidth / cols;
-    final cellHeight = buildingHeight / rows;
+      for (int i = 0; i < rooms.length; i++) {
+        final room = rooms[i];
+        final col = i % cols;
+        final row = i ~/ cols;
 
-    final colors = [
-      const Color(0xFF3B82F6), // Living Room - blue
-      const Color(0xFF10B981), // Kitchen - green
-      const Color(0xFFF59E0B), // Bedroom - amber
-      const Color(0xFFEF4444), // Bathroom - red
-      const Color(0xFF8B5CF6), // Toilet - purple
-    ];
+        final rx = buildingX + col * cellWidth;
+        final ry = buildingY + row * cellHeight;
+        final rw = cellWidth;
+        final rh = cellHeight;
 
-    for (int i = 0; i < rooms.length && i < colors.length; i++) {
-      final room = rooms[i];
-      final col = i % cols;
-      final row = i ~/ cols;
+        final roomRect = Rect.fromLTWH(rx, ry, rw, rh);
 
-      final rx = buildingX + col * cellWidth + 4;
-      final ry = buildingY + row * cellHeight + 4;
-      final rw = cellWidth - 8;
-      final rh = cellHeight - 8;
+        // Draw inner walls
+        if (col > 0) {
+          canvas.drawLine(
+            Offset(rx, buildingY),
+            Offset(rx, buildingY + buildingHeight),
+            innerWallPaint,
+          );
+        }
+        if (row > 0) {
+          canvas.drawLine(
+            Offset(buildingX, ry),
+            Offset(buildingX + buildingWidth, ry),
+            innerWallPaint,
+          );
+        }
 
-      final roomRect = Rect.fromLTWH(rx, ry, rw, rh);
-      paint.color = colors[i];
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(roomRect, const Radius.circular(6)),
-        paint,
-      );
-      borderPaint.color = Colors.white;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(roomRect, const Radius.circular(6)),
-        borderPaint,
-      );
+        // Room label (centered)
+        final textPainter = TextPainter(
+          text: TextSpan(
+            text: room.name,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              fontFamily: 'monospace',
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        );
+        textPainter.layout();
+        final labelX = rx + (rw - textPainter.width) / 2;
+        final labelY = ry + (rh - textPainter.height) / 2;
+        textPainter.paint(canvas, Offset(labelX, labelY));
 
-      // Room name
-      _drawLabel(canvas, room.name, rx + 6, ry + 6, paint);
+        // Room dimensions (below label)
+        final dimPainter = TextPainter(
+          text: TextSpan(
+            text: '${room.width.toStringAsFixed(1)}m x ${room.height.toStringAsFixed(1)}m',
+            style: const TextStyle(
+              color: Color(0xFF90CAF9),
+              fontSize: 9,
+              fontFamily: 'monospace',
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        );
+        dimPainter.layout();
+        final dimX = rx + (rw - dimPainter.width) / 2;
+        final dimY = labelY + textPainter.height + 2;
+        dimPainter.paint(canvas, Offset(dimX, dimY));
+      }
+    }
+
+    // Dimension lines (building footprint)
+    _drawDimensionLine(
+      canvas,
+      Offset(buildingX, buildingY + buildingHeight + 10),
+      Offset(buildingX + buildingWidth, buildingY + buildingHeight + 10),
+      '${(buildingWidth * 0.1).toStringAsFixed(1)}m',
+      true,
+    );
+    _drawDimensionLine(
+      canvas,
+      Offset(buildingX - 10, buildingY),
+      Offset(buildingX - 10, buildingY + buildingHeight),
+      '${(buildingHeight * 0.1).toStringAsFixed(1)}m',
+      false,
+    );
+
+    // Scale indicator
+    _drawScale(canvas, size);
+
+    // AI badge if generated by AI
+    if (isAiGenerated) {
+      _drawAiBadge(canvas, size);
     }
   }
 
-  void _drawLabel(Canvas canvas, String text, double x, double y, Paint paint) {
-    final textPainter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: const TextStyle(
+  void _drawGrid(Canvas canvas, Size size) {
+    final gridPaint = Paint()
+      ..color = Colors.white.withOpacity(0.06)
+      ..strokeWidth = 0.5;
+
+    final spacing = 20.0;
+    for (double x = 0; x < size.width; x += spacing) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
+    }
+    for (double y = 0; y < size.height; y += spacing) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+  }
+
+  void _drawTitleBlock(Canvas canvas, Size size) {
+    final titlePaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+
+    final titleRect = Rect.fromLTWH(10, 10, size.width - 20, 45);
+    canvas.drawRect(titleRect, titlePaint);
+
+    final titleText = TextPainter(
+      text: const TextSpan(
+        text: 'ARCHITECT PLANNER - BLUEPRINT',
+        style: TextStyle(
           color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+          fontFamily: 'monospace',
         ),
       ),
       textDirection: TextDirection.ltr,
     );
-    textPainter.layout();
-    textPainter.paint(canvas, Offset(x, y));
+    titleText.layout();
+    titleText.paint(canvas, Offset(20, 18));
+
+    final subtitleText = TextPainter(
+      text: TextSpan(
+        text: 'Scale: 1:100  |  Units: Meters  |  ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
+        style: const TextStyle(
+          color: Color(0xFF90CAF9),
+          fontSize: 10,
+          fontFamily: 'monospace',
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    );
+    subtitleText.layout();
+    subtitleText.paint(canvas, Offset(20, 36));
+  }
+
+  void _drawDimensionLine(Canvas canvas, Offset start, Offset end, String label, bool horizontal) {
+    final dimPaint = Paint()
+      ..color = const Color(0xFFFFD54F)
+      ..strokeWidth = 1.0;
+
+    canvas.drawLine(start, end, dimPaint);
+
+    // Tick marks
+    final tickPaint = Paint()
+      ..color = const Color(0xFFFFD54F)
+      ..strokeWidth = 2.0;
+    if (horizontal) {
+      canvas.drawLine(Offset(start.dx, start.dy - 4), Offset(start.dx, start.dy + 4), tickPaint);
+      canvas.drawLine(Offset(end.dx, end.dy - 4), Offset(end.dx, end.dy + 4), tickPaint);
+    } else {
+      canvas.drawLine(Offset(start.dx - 4, start.dy), Offset(start.dx + 4, start.dy), tickPaint);
+      canvas.drawLine(Offset(end.dx - 4, end.dy), Offset(end.dx + 4, end.dy), tickPaint);
+    }
+
+    final labelPainter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: const TextStyle(
+          color: Color(0xFFFFD54F),
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          fontFamily: 'monospace',
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    );
+    labelPainter.layout();
+    final mid = (start + end) / 2;
+    labelPainter.paint(canvas, Offset(mid.dx - labelPainter.width / 2, mid.dy - 12));
+  }
+
+  void _drawScale(Canvas canvas, Size size) {
+    final scalePaint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 2.0;
+
+    final scaleStart = Offset(size.width - 120, size.height - 30);
+    final scaleEnd = Offset(size.width - 20, size.height - 30);
+    canvas.drawLine(scaleStart, scaleEnd, scalePaint);
+
+    final tickPaint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 2.0;
+    canvas.drawLine(Offset(scaleStart.dx, scaleStart.dy - 5), Offset(scaleStart.dx, scaleStart.dy + 5), tickPaint);
+    canvas.drawLine(Offset(scaleEnd.dx, scaleEnd.dy - 5), Offset(scaleEnd.dx, scaleEnd.dy + 5), tickPaint);
+
+    final scaleText = TextPainter(
+      text: const TextSpan(
+        text: '0          5m',
+        style: TextStyle(color: Colors.white, fontSize: 9, fontFamily: 'monospace'),
+      ),
+      textDirection: TextDirection.ltr,
+    );
+    scaleText.layout();
+    scaleText.paint(canvas, Offset(scaleStart.dx, scaleStart.dy - 16));
+  }
+
+  void _drawAiBadge(Canvas canvas, Size size) {
+    final badgePaint = Paint()..color = const Color(0xFF4CAF50);
+    final badgeRect = Rect.fromLTWH(size.width - 90, 10, 80, 20);
+    canvas.drawRRect(RRect.fromRectAndRadius(badgeRect, const Radius.circular(4)), badgePaint);
+
+    final badgeText = TextPainter(
+      text: const TextSpan(
+        text: 'AI Generated',
+        style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+      ),
+      textDirection: TextDirection.ltr,
+    );
+    badgeText.layout();
+    badgeText.paint(canvas, Offset(badgeRect.left + 4, badgeRect.top + 4));
   }
 
   @override
   bool shouldRepaint(covariant BlueprintPainter oldDelegate) {
     return oldDelegate.rooms != rooms ||
         oldDelegate.canvasWidth != canvasWidth ||
-        oldDelegate.canvasHeight != canvasHeight;
+        oldDelegate.canvasHeight != canvasHeight ||
+        oldDelegate.isAiGenerated != isAiGenerated;
   }
 }
 
 class BlueprintCanvas extends StatelessWidget {
   final List<RoomSize> rooms;
+  final bool isAiGenerated;
 
-  const BlueprintCanvas({super.key, required this.rooms});
+  const BlueprintCanvas({
+    super.key,
+    required this.rooms,
+    this.isAiGenerated = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -127,9 +311,12 @@ class BlueprintCanvas extends StatelessWidget {
             rooms: rooms,
             canvasWidth: constraints.maxWidth,
             canvasHeight: constraints.maxHeight,
+            isAiGenerated: isAiGenerated,
           ),
         );
       },
     );
   }
 }
+EOF
+echo "rewritten"
