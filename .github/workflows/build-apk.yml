@@ -26,31 +26,15 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
-      - name: Configure Flutter SDK path
+      - name: Regenerate android folder
         run: |
-          FLUTTER_DIR=$(dirname $(dirname $(which flutter)))
-          echo "flutter.sdk=$FLUTTER_DIR" > android/local.properties
-
-      - name: Generate release keystore
-        run: |
-          keytool -genkeypair -v \
-            -keystore android/app/release-keystore.jks \
-            -alias upload \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass password \
-            -keypass password \
-            -dname "CN=Upload,O=Architect Planner,C=US"
-
-      - name: Configure signing properties
-        run: |
-          cat > android/key.properties <<EOF
-          keyAlias=upload
-          keyPassword=password
-          storeFile=release-keystore.jks
-          storePassword=password
-          EOF
+          cp -r lib /tmp/lib_backup
+          cp pubspec.yaml /tmp/pubspec_backup.yaml
+          flutter create . --platforms=android --project-name blueprint_app --overwrite
+          rm -rf lib
+          cp -r /tmp/lib_backup lib
+          cp /tmp/pubspec_backup.yaml pubspec.yaml
+          flutter pub get
 
       - name: Build release APK
         run: flutter build apk --release
