@@ -1,0 +1,63 @@
+name: Build Release APK
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.2'
+          channel: 'stable'
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Configure Flutter SDK path
+        run: |
+          FLUTTER_DIR=$(dirname $(dirname $(which flutter)))
+          echo "flutter.sdk=$FLUTTER_DIR" > android/local.properties
+
+      - name: Generate release keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore android/release-keystore.jks \
+            -alias upload \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass password \
+            -keypass password \
+            -dname "CN=Upload,O=Architect Planner,C=US"
+
+      - name: Configure signing properties
+        run: |
+          cat > android/key.properties <<EOF
+          keyAlias=upload
+          keyPassword=password
+          storeFile=release-keystore.jks
+          storePassword=password
+          EOF
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release.apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30

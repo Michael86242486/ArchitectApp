@@ -1,0 +1,88 @@
+#!/bin/sh
+
+# Gradle wrapper script for Architect Planner
+# Bootstraps the Gradle Wrapper if not present.
+
+APP_HOME=$(cd "$(dirname "$0")" && pwd)
+APP_NAME="Gradle"
+APP_BASE_NAME=$(basename "$0")
+
+# Add default JVM options here.
+DEFAULT_JVM_OPTS=""
+
+# Use the maximum available, or set MAX_FD != -1 to use that value.
+MAX_FD="maximum"
+
+warn () {
+    echo "$*"
+}
+
+die () {
+    echo
+    echo "$*"
+    echo
+    exit 1
+}
+
+# OS specific support.
+cygwin=false
+msys=false
+darwin=false
+case "$(uname)" in
+  CYGWIN* ) cygwin=true ;;
+  MINGW* ) msys=true ;;
+  Darwin* ) darwin=true ;;
+esac
+
+# For Cygwin or MSYS, switch paths to Windows format.
+if $cygwin || $msys; then
+    APP_HOME=$(cygpath --path --mixed "$APP_HOME")
+    CLASSPATH=$(cygpath --path --mixed "$CLASSPATH")
+fi
+
+# Determine the Java command.
+if [ -n "$JAVA_HOME" ] ; then
+    if [ -x "$JAVA_HOME/jre/sh/java" ] ; then
+        JAVACMD="$JAVA_HOME/jre/sh/java"
+    else
+        JAVACMD="$JAVA_HOME/bin/java"
+    fi
+else
+    JAVACMD=java
+fi
+
+if [ ! -x "$JAVACMD" ] ; then
+    die "ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH."
+fi
+
+WRAPPER_JAR="$APP_HOME/gradle/wrapper/gradle-wrapper.jar"
+WRAPPER_PROPERTIES="$APP_HOME/gradle/wrapper/gradle-wrapper.properties"
+
+# Bootstrap the wrapper jar if missing.
+if [ ! -f "$WRAPPER_JAR" ]; then
+    warn "Downloading Gradle Wrapper..."
+    DISTRIBUTION_URL=$(grep 'distributionUrl' "$WRAPPER_PROPERTIES" | cut -d'=' -f2-)
+    if [ -z "$DISTRIBUTION_URL" ]; then
+        die "Could not find distributionUrl in $WRAPPER_PROPERTIES"
+    fi
+    if command -v curl >/dev/null 2>&1; then
+        curl -fL --silent --show-error "$DISTRIBUTION_URL" -o /tmp/gradle-wrapper.zip
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q "$DISTRIBUTION_URL" -O /tmp/gradle-wrapper.zip
+    else
+        die "Neither curl nor wget is available to download Gradle."
+    fi
+    mkdir -p "$APP_HOME/gradle/wrapper"
+    unzip -q /tmp/gradle-wrapper.zip -d /tmp/gradle-wrapper-extract
+    cp /tmp/gradle-wrapper-extract/gradle-*/lib/gradle-wrapper.jar "$WRAPPER_JAR" 2>/dev/null || \
+    cp /tmp/gradle-wrapper-extract/*/lib/gradle-wrapper.jar "$WRAPPER_JAR" 2>/dev/null || \
+    find /tmp/gradle-wrapper-extract -name 'gradle-wrapper.jar' -exec cp {} "$WRAPPER_JAR" \;
+    rm -rf /tmp/gradle-wrapper.zip /tmp/gradle-wrapper-extract
+    warn "Gradle Wrapper downloaded."
+fi
+
+exec "$JAVACMD" \
+    $DEFAULT_JVM_OPTS \
+    -classpath "$WRAPPER_JAR" \
+    org.gradle.wrapper.GradleWrapperMain \
+    "$@"

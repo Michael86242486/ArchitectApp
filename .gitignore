@@ -1,0 +1,16 @@
+*.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.dart_tool/package_config.json
+.build/
+*.iml
+.idea/
+*.keystore
+key.properties
+local.properties
+*.jks
+android/app/src/main/res/**/*.png
+android/gradle-wrapper.jar
+.DS_Store
+/export
+*.log
