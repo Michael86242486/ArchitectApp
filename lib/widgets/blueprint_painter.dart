@@ -318,5 +318,3 @@ class BlueprintCanvas extends StatelessWidget {
     );
   }
 }
-EOF
-echo "rewritten"

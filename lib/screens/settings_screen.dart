@@ -93,5 +93,3 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 }
-EOF
-echo "created"

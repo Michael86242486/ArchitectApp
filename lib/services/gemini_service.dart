@@ -80,5 +80,3 @@ Example: [{"name":"Living Room","width":5.0,"height":4.0},{"name":"Kitchen","wid
     }).toList();
   }
 }
-EOF
-echo "created"
