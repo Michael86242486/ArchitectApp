@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../models/plan_model.dart';
-import '../models/room_size.dart';
 import '../widgets/blueprint_painter.dart';
 import '../services/local_storage.dart';
 import '../services/gemini_service.dart';
